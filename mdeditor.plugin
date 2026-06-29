@@ -1,0 +1,10 @@
+[Plugin]
+Loader=python3
+Module=mdeditor
+IAge=3
+Name=Markdown Editor
+Description=Markdown helpers: bold/italic/strikethrough, task checkboxes, heading navigation — with configurable hotkeys
+Icon=text-x-generic
+Authors=Alexander Makarov
+Copyright=Copyright @ 2026 Alexander Makarov
+Website=https://github.com/AlexanderMakarov/xed-markdown-editor
