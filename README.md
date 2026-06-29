@@ -76,8 +76,15 @@ Without the sentinel the plugin logs nothing.
 
 ## How configurable hotkeys work
 
-Each action gets a GTK accel path `<Actions>/XedMarkdownEditorActions/<name>`.
-The Preferences popup captures a key combo per action (button + `key-press-event`)
-and rebinds that path via `Gtk.AccelMap.change_entry`, scheduled with
-`GLib.idle_add` so it runs outside any event/grab context. The menu items update
-their displayed accelerators automatically.
+Hotkeys are triggered from the window's `key-press-event`, which fires **before**
+GTK propagates the key to the GtkSourceView. (UIManager accelerators fire only
+*after* propagation, so combos the view binds — `Ctrl+Shift+PageUp/Down` page
+selection, etc. — would be eaten before the accelerator could run.) The handler
+matches the combo against the saved bindings, runs the action, and consumes the
+event.
+
+The menu still registers each action's accelerator (path
+`<Actions>/XedMarkdownEditorActions/<name>`) purely so the menu shows the
+shortcut label; the Preferences editor rebinds it via `Gtk.AccelMap.change_entry`
+(deferred with `GLib.idle_add`). Bindings are re-read from disk whenever
+`keys.json` changes, so edits take effect without restarting xed.

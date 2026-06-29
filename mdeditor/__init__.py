@@ -16,7 +16,7 @@ import os
 import gi
 gi.require_version("PeasGtk", "1.0")
 
-from gi.repository import GObject, Gtk, Xed, PeasGtk
+from gi.repository import GObject, Gdk, Gtk, Xed, PeasGtk
 
 from . import bufops, config, configui
 
@@ -126,10 +126,24 @@ class MarkdownEditorPlugin(GObject.Object, Xed.WindowActivatable,
             _apply_accel(spec["name"], keys.get(spec["key"]) or spec["accel"])
 
         # Force proxy/accelerator creation now rather than on next idle, so the
-        # hotkeys are live immediately.
+        # menu shows the accelerator labels immediately.
         manager.ensure_update()
 
+        # Trigger via the window's key-press-event, which fires *before* the
+        # default handler propagates the key to the GtkSourceView. UIManager
+        # accelerators fire only *after* propagation, so any combo the view
+        # binds (Ctrl+Shift+PageUp/Down selection, etc.) would otherwise be
+        # eaten before the accelerator runs. The menu accelerators above remain
+        # for display; this is the actual trigger.
+        self._bindings_mtime = None
+        self._binding_map = {}
+        self._key_handler_id = self.window.connect(
+            "key-press-event", self._on_key_press)
+
     def do_deactivate(self):
+        if getattr(self, "_key_handler_id", None):
+            self.window.disconnect(self._key_handler_id)
+            self._key_handler_id = None
         manager = self.window.get_ui_manager()
         manager.remove_ui(self._ui_id)
         manager.remove_action_group(self._action_group)
@@ -140,6 +154,47 @@ class MarkdownEditorPlugin(GObject.Object, Xed.WindowActivatable,
             self.window.get_active_document() is not None)
 
     # ---- dispatch -----------------------------------------------------
+
+    # Modifiers that mark a "command" combo; plain typing (none of these) bails
+    # fast without touching the binding map.
+    _COMMAND_MODS = (Gdk.ModifierType.CONTROL_MASK
+                     | Gdk.ModifierType.MOD1_MASK
+                     | Gdk.ModifierType.SUPER_MASK)
+
+    def _get_bindings(self):
+        """{(lowercased keyval, mods int): handler} — refreshed when config changes."""
+        path = config.config_path()
+        try:
+            mtime = os.path.getmtime(path)
+        except OSError:
+            mtime = 0
+        if mtime != self._bindings_mtime:
+            self._bindings_mtime = mtime
+            keys = config.load()
+            self._binding_map = {}
+            for spec in config.ACTIONS:
+                accel = keys.get(spec["key"]) or spec["accel"]
+                if not accel:
+                    continue
+                akey, amods = Gtk.accelerator_parse(accel)
+                if akey == 0:
+                    continue
+                self._binding_map[(Gdk.keyval_to_lower(akey),
+                                   int(amods))] = spec["handler"]
+        return self._binding_map
+
+    def _on_key_press(self, window, event):
+        mods = event.state & Gtk.accelerator_get_default_mod_mask()
+        if not (mods & self._COMMAND_MODS):
+            return False
+        handler = self._get_bindings().get(
+            (Gdk.keyval_to_lower(event.keyval), int(mods)))
+        if handler is None:
+            return False
+        doc = window.get_active_document()
+        if doc is not None:
+            getattr(self, handler)(doc)
+        return True  # consume before the view's own key bindings run
 
     def _on_action(self, action, handler_name):
         doc = self.window.get_active_document()

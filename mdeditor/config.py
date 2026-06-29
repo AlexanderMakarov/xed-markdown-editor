@@ -48,6 +48,11 @@ def _config_path():
                         "xed-markdown-editor", "keys.json")
 
 
+def config_path():
+    """Public path to the saved hotkeys file (used for change detection)."""
+    return _config_path()
+
+
 def load():
     """Return {key: accel_string}, defaults overlaid with any saved overrides."""
     keys = dict(DEFAULTS)
