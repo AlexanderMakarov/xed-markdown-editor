@@ -42,14 +42,46 @@ The editor uses plain buttons + key capture rather than `Gtk.CellRendererAccel`:
 in this GTK3 build the accel-cell grab triggers a tooltip `set_transient_for`
 over a detached toplevel and segfaults xed. Buttons avoid that code path.
 
+## Requirements
+
+- **xed** with Python plugin support (default on Linux Mint). The Python loader
+  package is `xed` itself plus `gir1.2-peas-1.0` / `python3-gi`, all present on a
+  standard Mint install. No build tools needed — this is pure Python.
+
 ## Install
 
 ```bash
-./install.sh        # also retires the old 'mdcheckbox' plugin + flips gsettings
+git clone https://github.com/AlexanderMakarov/xed-markdown-editor.git
+cd xed-markdown-editor
+./install.sh
 ```
 
-Then enable once in **xed → Preferences → Plugins → "Markdown Editor"** and
-restart xed.
+Then **restart xed** and enable the plugin once in
+**xed → Edit → Preferences → Plugins → "Markdown Editor"**.
+
+`install.sh` copies the plugin to `~/.local/share/xed/plugins/mdeditor/` and
+adds `mdeditor` to xed's `active-plugins` gsetting. (It also clears a stale
+binding from an older `mdcheckbox` plugin if you ever had one — harmless
+otherwise.)
+
+### Manual install (no script)
+
+```bash
+mkdir -p ~/.local/share/xed/plugins
+cp -r mdeditor.plugin mdeditor ~/.local/share/xed/plugins/
+```
+
+Then enable it in Preferences → Plugins as above.
+
+## Uninstall
+
+```bash
+rm -rf ~/.local/share/xed/plugins/mdeditor ~/.local/share/xed/plugins/mdeditor.plugin
+rm -rf ~/.config/xed-markdown-editor          # your saved shortcuts (optional)
+```
+
+(Untick it in Preferences → Plugins first, or remove `'mdeditor'` from
+`gsettings get org.x.editor.plugins active-plugins`.)
 
 ## Files
 
